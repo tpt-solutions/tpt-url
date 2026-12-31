@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# CI gates for this skeleton (spec.txt §14, the browser's TODO.md §0.10 and §0.11).
+# The toolchain is pinned in rust-toolchain.toml; rustup installs it automatically.
+# Gates for real code (fuzz, determinism digest, bench regression, prod footprint,
+# spec-trace check) are added when this crate has the inputs for them.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    name: fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+
+  test:
+    name: clippy and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+
+  wasm32:
+    name: build wasm32
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --locked --target wasm32-unknown-unknown
+
+  nostd:
+    name: build no_std (thumbv7em-none-eabihf, spec §14)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The library only. Fails if anything needs std.
+      - run: cargo build --locked --lib --target thumbv7em-none-eabihf
+
+  unsafe-audit:
+    name: unsafe appears in no source file (P6; the crate also sets unsafe_code = forbid)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if grep -rnw unsafe src; then
+            echo "unsafe found in src"
+            exit 1
+          fi
+
+  deps:
+    name: licences, bans, sources, advisories, duplicates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans sources advisories
+      - name: cargo tree -d must print nothing (no duplicate crates)
+        run: |
+          out=$(cargo tree -d 2>/dev/null)
+          if [ -n "$out" ]; then
+            echo "$out"
+            echo "duplicate crate versions found"
+            exit 1
+          fi
