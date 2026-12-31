@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "tpt-url"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT OR Apache-2.0"
+description = "WHATWG URL parsing and serialisation for the browser (spec §15 Phase 2)."
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
